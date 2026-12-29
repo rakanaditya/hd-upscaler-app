@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,3 +48,13 @@ jobs:
         with:
           name: HD-Upscaler-App-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Auto Release Latest APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "HD Upscaler 4K (Latest)"
+          body: "Versi terbaru HD Upscaler 4K APK. Setiap update baru otomatis menimpa file di sini."
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          prerelease: false
+          make_latest: true
