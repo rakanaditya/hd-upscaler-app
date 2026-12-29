@@ -206,6 +206,15 @@ downloadBtn.addEventListener('click', async () => {
   if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
     try {
       const { Filesystem } = window.Capacitor.Plugins;
+
+      // Cek dan minta izin akses penyimpanan jika belum diberikan
+      if (Filesystem.checkPermissions && Filesystem.requestPermissions) {
+        const permStatus = await Filesystem.checkPermissions();
+        if (permStatus.publicStorage !== 'granted') {
+          await Filesystem.requestPermissions();
+        }
+      }
+
       const base64Data = await blobToBase64(outputBlob);
 
       // Pastikan folder tersedia dan tulis file ke ExternalStorage (memori internal HP)
@@ -216,8 +225,7 @@ downloadBtn.addEventListener('click', async () => {
         recursive: true
       });
 
-      setStatus(`Berhasil disimpan ke:
-Internal Storage/${folderPath}/${fileName}`, false, true);
+      setStatus(`Berhasil disimpan ke:\nInternal Storage/${folderPath}/${fileName}`, false, true);
       return;
     } catch (err) {
       // Fallback jika izin ExternalStorage terbatas di Android 13+
@@ -230,8 +238,7 @@ Internal Storage/${folderPath}/${fileName}`, false, true);
           directory: 'DOCUMENTS',
           recursive: true
         });
-        setStatus(`Berhasil disimpan ke:
-Documents/HD-Upscaler/${fileName}`, false, true);
+        setStatus(`Berhasil disimpan ke:\nDocuments/HD-Upscaler/${fileName}`, false, true);
         return;
       } catch (fallbackErr) {
         setStatus(`Gagal akses folder native (${fallbackErr.message}), memakai unduhan browser...`, true);
