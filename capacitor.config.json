@@ -1,0 +1,6 @@
+{
+  "appId": "com.rakan.hdupscaler",
+  "appName": "HD Upscaler 4K",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
