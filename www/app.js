@@ -4,6 +4,10 @@ const previewContainer = document.getElementById('previewContainer');
 const canvas = document.getElementById('previewCanvas');
 const ctx = canvas.getContext('2d');
 
+const browseFolderSelect = document.getElementById('browseFolderSelect');
+const refreshGalleryBtn = document.getElementById('refreshGalleryBtn');
+const galleryGrid = document.getElementById('galleryGrid');
+
 const resolutionSelect = document.getElementById('resolutionSelect');
 const formatSelect = document.getElementById('formatSelect');
 const qualityRange = document.getElementById('qualityRange');
@@ -63,28 +67,105 @@ function setStatus(text, isError = false, isSuccess = false) {
   statusMsg.textContent = text;
 }
 
+function loadImageFromDataUrl(dataUrl, fileName, approxSizeBytes = 0) {
+  const img = new Image();
+  img.onload = () => {
+    originalImage = img;
+    origRes.textContent = `Asli: ${img.width}x${img.height}`;
+    origSize.textContent = approxSizeBytes
+      ? `Ukuran Asli: ${(approxSizeBytes / 1024).toFixed(1)} KB`
+      : 'Ukuran Asli: Memori Internal';
+    previewContainer.style.display = 'block';
+    processBtn.disabled = false;
+    downloadBtn.style.display = 'none';
+    document.getElementById('fileInfo').textContent = fileName;
+    renderImageToCanvas(img, img.width, img.height);
+    setStatus(`Gambar "${fileName}" siap diproses.`, false, true);
+  };
+  img.src = dataUrl;
+}
+
 imageInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
 
-  origSize.textContent = `Ukuran Asli: ${(file.size / 1024).toFixed(1)} KB`;
   const reader = new FileReader();
   reader.onload = (event) => {
-    const img = new Image();
-    img.onload = () => {
-      originalImage = img;
-      origRes.textContent = `Asli: ${img.width}x${img.height}`;
-      previewContainer.style.display = 'block';
-      processBtn.disabled = false;
-      downloadBtn.style.display = 'none';
-      statusMsg.style.display = 'none';
-      document.getElementById('fileInfo').textContent = file.name;
-      renderImageToCanvas(img, img.width, img.height);
-    };
-    img.src = event.target.result;
+    loadImageFromDataUrl(event.target.result, file.name, file.size);
   };
   reader.readAsDataURL(file);
 });
+
+// Baca daftar gambar yang sudah ada di Memori Internal HP
+async function loadDeviceGallery() {
+  const folder = browseFolderSelect.value;
+  galleryGrid.innerHTML = '<p class="gallery-empty">Memuat gambar dari perangkat...</p>';
+
+  if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
+    galleryGrid.innerHTML = '<p class="gallery-empty">Fitur ini aktif saat dijalankan di APK Android.</p>';
+    return;
+  }
+
+  try {
+    const { Filesystem } = window.Capacitor.Plugins;
+
+    if (Filesystem.checkPermissions && Filesystem.requestPermissions) {
+      const permStatus = await Filesystem.checkPermissions();
+      if (permStatus.publicStorage !== 'granted') {
+        await Filesystem.requestPermissions();
+      }
+    }
+
+    const res = await Filesystem.readdir({
+      path: folder,
+      directory: 'EXTERNAL_STORAGE'
+    });
+
+    const imageFiles = (res.files || []).filter((f) => {
+      const name = typeof f === 'string' ? f : f.name;
+      return /\.(jpg|jpeg|png|webp)$/i.test(name);
+    });
+
+    if (imageFiles.length === 0) {
+      galleryGrid.innerHTML = `<p class="gallery-empty">Belum ada gambar di folder "${folder}".</p>`;
+      return;
+    }
+
+    galleryGrid.innerHTML = '';
+    // Tampilkan maksimal 18 gambar terbaru agar ringan
+    const limited = imageFiles.slice(-18).reverse();
+
+    for (const entry of limited) {
+      const name = typeof entry === 'string' ? entry : entry.name;
+      try {
+        const fileRes = await Filesystem.readFile({
+          path: `${folder}/${name}`,
+          directory: 'EXTERNAL_STORAGE'
+        });
+
+        const ext = name.split('.').pop().toLowerCase();
+        const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+        const dataUrl = `data:${mime};base64,${fileRes.data}`;
+
+        const item = document.createElement('div');
+        item.className = 'gallery-item';
+        item.innerHTML = `<img src="${dataUrl}" alt="${name}" /><span>${name}</span>`;
+        item.addEventListener('click', () => {
+          loadImageFromDataUrl(dataUrl, name, Math.round((fileRes.data.length * 3) / 4));
+        });
+        galleryGrid.appendChild(item);
+      } catch (readErr) {
+        // Lewati file yang gagal dibaca
+      }
+    }
+  } catch (err) {
+    galleryGrid.innerHTML = `<p class="gallery-empty">Folder "${folder}" kosong atau belum ada izin.</p>`;
+  }
+}
+
+browseFolderSelect.addEventListener('change', loadDeviceGallery);
+refreshGalleryBtn.addEventListener('click', loadDeviceGallery);
+document.addEventListener('DOMContentLoaded', loadDeviceGallery);
 
 function renderImageToCanvas(img, w, h) {
   canvas.width = w;
@@ -202,12 +283,16 @@ downloadBtn.addEventListener('click', async () => {
     folderPath = `Documents/${cleanCustom}`;
   }
 
-  // Simpan native ke penyimpanan perangkat menggunakan Capacitor Filesystem (jika jalan di APK)
+  const yakinSimpan = confirm(`Simpan file "${fileName}" ke Memori Internal/${folderPath}?`);
+  if (!yakinSimpan) {
+    setStatus('Penyimpanan dibatalkan.', false, false);
+    return;
+  }
+
   if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
     try {
       const { Filesystem } = window.Capacitor.Plugins;
 
-      // Cek dan minta izin akses penyimpanan jika belum diberikan
       if (Filesystem.checkPermissions && Filesystem.requestPermissions) {
         const permStatus = await Filesystem.checkPermissions();
         if (permStatus.publicStorage !== 'granted') {
@@ -217,7 +302,6 @@ downloadBtn.addEventListener('click', async () => {
 
       const base64Data = await blobToBase64(outputBlob);
 
-      // Pastikan folder tersedia dan tulis file ke ExternalStorage (memori internal HP)
       await Filesystem.writeFile({
         path: `${folderPath}/${fileName}`,
         data: base64Data,
@@ -226,9 +310,9 @@ downloadBtn.addEventListener('click', async () => {
       });
 
       setStatus(`Berhasil disimpan ke:\nInternal Storage/${folderPath}/${fileName}`, false, true);
+      loadDeviceGallery();
       return;
     } catch (err) {
-      // Fallback jika izin ExternalStorage terbatas di Android 13+
       try {
         const { Filesystem } = window.Capacitor.Plugins;
         const base64Data = await blobToBase64(outputBlob);
@@ -246,7 +330,6 @@ downloadBtn.addEventListener('click', async () => {
     }
   }
 
-  // Fallback standar (untuk browser / WebView)
   const url = URL.createObjectURL(outputBlob);
   const a = document.createElement('a');
   a.href = url;
