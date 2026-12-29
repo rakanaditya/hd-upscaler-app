@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HD Upscaler 4K</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <h1>HD Upscaler <span>4K</span></h1>
+      <p>Ubah & Kompres Gambar 480p → 4K Secara Offline</p>
+    </header>
+
+    <main>
+      <!-- Area Upload -->
+      <div class="upload-box" id="uploadBox">
+        <input type="file" id="imageInput" accept="image/*" hidden />
+        <div class="upload-content">
+          <div class="icon">🖼️</div>
+          <p id="uploadText">Ketuk untuk pilih gambar</p>
+          <span class="sub" id="fileInfo">Mendukung JPG, PNG, WEBP</span>
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div class="preview-container" id="previewContainer" style="display: none;">
+        <div class="stats">
+          <span id="origRes">Asli: -</span>
+          <span id="newRes">Target: -</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+        <div class="stats">
+          <span id="origSize">Ukuran Asli: -</span>
+          <span id="newSize">Estimasi Baru: -</span>
+        </div>
+      </div>
+
+      <!-- Pengaturan -->
+      <div class="controls">
+        <div class="control-group">
+          <label for="resolutionSelect">Target Resolusi</label>
+          <select id="resolutionSelect">
+            <option value="480">480p (SD)</option>
+            <option value="720">720p (HD)</option>
+            <option value="1080" selected>1080p (Full HD)</option>
+            <option value="1440">1440p (2K QHD)</option>
+            <option value="2160">2160p (4K UHD)</option>
+            <option value="4320">4320p (8K Ultra)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="formatSelect">Format Export</label>
+          <select id="formatSelect">
+            <option value="image/jpeg">JPG (Ringan)</option>
+            <option value="image/webp" selected>WEBP (Tajam & Hemat)</option>
+            <option value="image/png">PNG (Lossless / Besar)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label>Kualitas Kompresi: <span id="qualityVal">90</span>%</label>
+          <input type="range" id="qualityRange" min="10" max="100" value="90" />
+        </div>
+
+        <div class="control-group">
+          <label>Ketajaman (HD Sharpen): <span id="sharpenVal">30</span>%</label>
+          <input type="range" id="sharpenRange" min="0" max="100" value="30" />
+        </div>
+      </div>
+
+      <!-- Tombol Aksi -->
+      <div class="actions">
+        <button id="processBtn" class="btn-primary" disabled>Proses & Tingkatkan HD</button>
+        <button id="downloadBtn" class="btn-success" style="display: none;">Simpan ke HP</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
