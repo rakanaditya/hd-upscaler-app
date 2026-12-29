@@ -11,6 +11,12 @@ const qualityVal = document.getElementById('qualityVal');
 const sharpenRange = document.getElementById('sharpenRange');
 const sharpenVal = document.getElementById('sharpenVal');
 
+const saveLocationSelect = document.getElementById('saveLocationSelect');
+const customFolderGroup = document.getElementById('customFolderGroup');
+const customFolderInput = document.getElementById('customFolderInput');
+const fileNameInput = document.getElementById('fileNameInput');
+
+const statusMsg = document.getElementById('statusMsg');
 const processBtn = document.getElementById('processBtn');
 const downloadBtn = document.getElementById('downloadBtn');
 
@@ -22,6 +28,25 @@ const newSize = document.getElementById('newSize');
 let originalImage = null;
 let outputBlob = null;
 
+// Ingat pilihan lokasi simpan terakhir
+if (localStorage.getItem('save_location')) {
+  saveLocationSelect.value = localStorage.getItem('save_location');
+  customFolderGroup.style.display = saveLocationSelect.value === 'custom' ? 'flex' : 'none';
+}
+if (localStorage.getItem('custom_folder')) {
+  customFolderInput.value = localStorage.getItem('custom_folder');
+}
+
+saveLocationSelect.addEventListener('change', () => {
+  const val = saveLocationSelect.value;
+  localStorage.setItem('save_location', val);
+  customFolderGroup.style.display = val === 'custom' ? 'flex' : 'none';
+});
+
+customFolderInput.addEventListener('change', () => {
+  localStorage.setItem('custom_folder', customFolderInput.value.trim());
+});
+
 uploadBox.addEventListener('click', () => imageInput.click());
 
 qualityRange.addEventListener('input', () => {
@@ -31,6 +56,12 @@ qualityRange.addEventListener('input', () => {
 sharpenRange.addEventListener('input', () => {
   sharpenVal.textContent = sharpenRange.value;
 });
+
+function setStatus(text, isError = false, isSuccess = false) {
+  statusMsg.style.display = 'block';
+  statusMsg.style.color = isError ? '#f87171' : isSuccess ? '#34d399' : '#94a3b8';
+  statusMsg.textContent = text;
+}
 
 imageInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
@@ -46,23 +77,24 @@ imageInput.addEventListener('change', (e) => {
       previewContainer.style.display = 'block';
       processBtn.disabled = false;
       downloadBtn.style.display = 'none';
+      statusMsg.style.display = 'none';
       document.getElementById('fileInfo').textContent = file.name;
-      renderPreview(img.width, img.height);
+      renderImageToCanvas(img, img.width, img.height);
     };
     img.src = event.target.result;
   };
   reader.readAsDataURL(file);
 });
 
-function renderPreview(w, h) {
+function renderImageToCanvas(img, w, h) {
   canvas.width = w;
   canvas.height = h;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(originalImage, 0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
 }
 
-// Algoritma Sharpen (Unsharp Mask sederhana via Convolution Matrix)
+// Algoritma Sharpen (Unsharp Mask via Convolution Matrix)
 function applySharpen(imageData, amount) {
   if (amount <= 0) return imageData;
   const w = imageData.width;
@@ -93,6 +125,8 @@ processBtn.addEventListener('click', () => {
   if (!originalImage) return;
   processBtn.textContent = 'Memproses HD...';
   processBtn.disabled = true;
+  downloadBtn.style.display = 'none';
+  setStatus('Sedang memproses gambar secara offline di perangkat...');
 
   setTimeout(() => {
     const targetLongSide = parseInt(resolutionSelect.value, 10);
@@ -107,13 +141,8 @@ processBtn.addEventListener('click', () => {
       targetW = Math.round(targetLongSide * ratio);
     }
 
-    canvas.width = targetW;
-    canvas.height = targetH;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(originalImage, 0, 0, targetW, targetH);
+    renderImageToCanvas(originalImage, targetW, targetH);
 
-    // Terapkan efek tajam
     const sharpenLevel = parseInt(sharpenRange.value, 10);
     if (sharpenLevel > 0) {
       const imgData = ctx.getImageData(0, 0, targetW, targetH);
@@ -132,6 +161,7 @@ processBtn.addEventListener('click', () => {
         downloadBtn.style.display = 'block';
         processBtn.textContent = 'Proses Ulang';
         processBtn.disabled = false;
+        setStatus('Selesai! Klik "Simpan ke Lokasi Terpilih" untuk menyimpan.', false, true);
       },
       format,
       quality
@@ -139,15 +169,84 @@ processBtn.addEventListener('click', () => {
   }, 100);
 });
 
-downloadBtn.addEventListener('click', () => {
-  if (!outputBlob) return;
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64Data = reader.result.split(',')[1];
+      resolve(base64Data);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function getSafeFileName() {
   const ext = formatSelect.value.split('/')[1];
+  const custom = fileNameInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (custom) {
+    return `${custom}.${ext}`;
+  }
+  return `HD_${resolutionSelect.value}p_${Date.now()}.${ext}`;
+}
+
+downloadBtn.addEventListener('click', async () => {
+  if (!outputBlob) return;
+
+  const fileName = getSafeFileName();
+  const selectedLoc = saveLocationSelect.value;
+  let folderPath = selectedLoc;
+
+  if (selectedLoc === 'custom') {
+    const cleanCustom = customFolderInput.value.trim().replace(/^\/+|\/+$/g, '') || 'HD-Upscaler-Custom';
+    folderPath = `Documents/${cleanCustom}`;
+  }
+
+  // Simpan native ke penyimpanan perangkat menggunakan Capacitor Filesystem (jika jalan di APK)
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+    try {
+      const { Filesystem } = window.Capacitor.Plugins;
+      const base64Data = await blobToBase64(outputBlob);
+
+      // Pastikan folder tersedia dan tulis file ke ExternalStorage (memori internal HP)
+      await Filesystem.writeFile({
+        path: `${folderPath}/${fileName}`,
+        data: base64Data,
+        directory: 'EXTERNAL_STORAGE',
+        recursive: true
+      });
+
+      setStatus(`Berhasil disimpan ke:
+Internal Storage/${folderPath}/${fileName}`, false, true);
+      return;
+    } catch (err) {
+      // Fallback jika izin ExternalStorage terbatas di Android 13+
+      try {
+        const { Filesystem } = window.Capacitor.Plugins;
+        const base64Data = await blobToBase64(outputBlob);
+        await Filesystem.writeFile({
+          path: `HD-Upscaler/${fileName}`,
+          data: base64Data,
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+        setStatus(`Berhasil disimpan ke:
+Documents/HD-Upscaler/${fileName}`, false, true);
+        return;
+      } catch (fallbackErr) {
+        setStatus(`Gagal akses folder native (${fallbackErr.message}), memakai unduhan browser...`, true);
+      }
+    }
+  }
+
+  // Fallback standar (untuk browser / WebView)
   const url = URL.createObjectURL(outputBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `HD_${resolutionSelect.value}p_${Date.now()}.${ext}`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  setStatus(`File "${fileName}" diunduh ke folder Download perangkat.`, false, true);
 });

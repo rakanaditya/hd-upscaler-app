@@ -6,6 +6,7 @@
   --success: #10b981;
   --text: #f8fafc;
   --muted: #94a3b8;
+  --border: #334155;
 }
 
 * {
@@ -106,7 +107,11 @@ canvas {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+
+.save-settings {
+  border: 1px solid #334155;
 }
 
 .control-group {
@@ -120,14 +125,24 @@ canvas {
   color: #cbd5e1;
 }
 
-select, input[type="range"] {
+select,
+input[type="text"],
+input[type="range"] {
   width: 100%;
   padding: 10px;
   border-radius: 8px;
-  border: 1px solid #334155;
+  border: 1px solid var(--border);
   background: #0f172a;
   color: var(--text);
   font-size: 14px;
+}
+
+.status-msg {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 12px;
+  line-height: 1.4;
 }
 
 .actions {

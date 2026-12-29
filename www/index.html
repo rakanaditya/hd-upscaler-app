@@ -10,7 +10,7 @@
   <div class="app-container">
     <header>
       <h1>HD Upscaler <span>4K</span></h1>
-      <p>Ubah & Kompres Gambar 480p → 4K Secara Offline</p>
+      <p>Kompres & Tingkatkan Gambar 480p → 4K / 8K (Offline)</p>
     </header>
 
     <main>
@@ -39,10 +39,10 @@
         </div>
       </div>
 
-      <!-- Pengaturan -->
+      <!-- Pengaturan Utama -->
       <div class="controls">
         <div class="control-group">
-          <label for="resolutionSelect">Target Resolusi</label>
+          <label for="resolutionSelect">Target Resolusi Akhir</label>
           <select id="resolutionSelect">
             <option value="480">480p (SD)</option>
             <option value="720">720p (HD)</option>
@@ -73,10 +73,35 @@
         </div>
       </div>
 
+      <!-- Pengaturan Lokasi Simpan Lokal (Filter Folder) -->
+      <div class="controls save-settings">
+        <div class="control-group">
+          <label for="saveLocationSelect">Lokasi Simpan di Perangkat</label>
+          <select id="saveLocationSelect">
+            <option value="Pictures/HD-Upscaler" selected>Galeri / Pictures / HD-Upscaler</option>
+            <option value="Download/HD-Upscaler">Download / HD-Upscaler</option>
+            <option value="Documents/HD-Upscaler">Documents / HD-Upscaler</option>
+            <option value="custom">Folder Custom (Ketik Sendiri)</option>
+          </select>
+        </div>
+
+        <div class="control-group" id="customFolderGroup" style="display: none;">
+          <label for="customFolderInput">Nama Sub-Folder (di dalam Documents)</label>
+          <input type="text" id="customFolderInput" placeholder="Contoh: KaryaHD/Anime" value="HD-Upscaler-Custom" />
+        </div>
+
+        <div class="control-group">
+          <label for="fileNameInput">Nama File (Opsional)</label>
+          <input type="text" id="fileNameInput" placeholder="Otomatis: HD_1080p_tanggal" />
+        </div>
+      </div>
+
+      <p id="statusMsg" class="status-msg" style="display: none;"></p>
+
       <!-- Tombol Aksi -->
       <div class="actions">
         <button id="processBtn" class="btn-primary" disabled>Proses & Tingkatkan HD</button>
-        <button id="downloadBtn" class="btn-success" style="display: none;">Simpan ke HP</button>
+        <button id="downloadBtn" class="btn-success" style="display: none;">Simpan ke Lokasi Terpilih</button>
       </div>
     </main>
   </div>
