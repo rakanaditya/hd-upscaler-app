@@ -14,13 +14,31 @@
     </header>
 
     <main>
-      <!-- Area Upload -->
+      <!-- Area Upload Manual -->
       <div class="upload-box" id="uploadBox">
         <input type="file" id="imageInput" accept="image/*" hidden />
         <div class="upload-content">
           <div class="icon">🖼️</div>
-          <p id="uploadText">Ketuk untuk pilih gambar</p>
+          <p id="uploadText">Ketuk untuk pilih gambar dari HP</p>
           <span class="sub" id="fileInfo">Mendukung JPG, PNG, WEBP</span>
+        </div>
+      </div>
+
+      <!-- Galeri Memori Internal Perangkat -->
+      <div class="controls gallery-section">
+        <div class="gallery-header">
+          <label for="browseFolderSelect">Gambar di Memori Internal</label>
+          <button type="button" id="refreshGalleryBtn" class="btn-mini">Muat Ulang</button>
+        </div>
+        <select id="browseFolderSelect">
+          <option value="Pictures/HD-Upscaler" selected>Pictures / HD-Upscaler</option>
+          <option value="DCIM/Camera">DCIM / Camera</option>
+          <option value="Download">Download</option>
+          <option value="Pictures">Pictures (Semua)</option>
+          <option value="Documents/HD-Upscaler">Documents / HD-Upscaler</option>
+        </select>
+        <div id="galleryGrid" class="gallery-grid">
+          <p class="gallery-empty">Menunggu izin atau klik "Muat Ulang"...</p>
         </div>
       </div>
 
@@ -73,7 +91,7 @@
         </div>
       </div>
 
-      <!-- Pengaturan Lokasi Simpan Lokal (Filter Folder) -->
+      <!-- Pengaturan Lokasi Simpan Lokal -->
       <div class="controls save-settings">
         <div class="control-group">
           <label for="saveLocationSelect">Lokasi Simpan di Perangkat</label>
